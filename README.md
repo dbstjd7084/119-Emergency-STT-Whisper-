@@ -15,7 +15,7 @@
 ## 모델 실행 결과
 ### 기존 ESPnet 배포 모델
 &nbsp;&nbsp;&nbsp;&nbsp;
-<img src="https://github.com/dbstjd7084/119-Emergency-STT-Whisper-/blob/1c2bc67ee3af3dcf46973f12610f27946af323a8/images/espnet.png" alt="ESPnet"/>
+<img src="https://github.com/dbstjd7084/119-Emergency-STT-Whisper-/blob/86418881368930d6e27f8b1bc3779ce9a42fcc49/images/espnet.png" alt="ESPnet"/>
 
 CER 10 미만
 
