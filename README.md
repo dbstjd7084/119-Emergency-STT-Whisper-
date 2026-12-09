@@ -2,7 +2,7 @@
 
 [기존 배포 119 긴급 음성 인식 모델(STT) ESPnet](https://aihub.or.kr/aihubdata/data/view.do?pageIndex=1&currMenu=115&topMenu=100&srchOneDataTy=DATA004&srchOptnCnd=OPTNCND001&searchKeyword=&srchDetailCnd=DETAILCND001&srchOrder=ORDER001&srchPagePer=20&aihubDataSe=data&dataSetSn=71768, "AI 허브 이동")은 긴 추론 시간과 연속 통화 환경에서의 저조한 인식률을 보였습니다. 이를 해결하기 위해 **Whisper-Large-v3-Turbo(0.8B params)** 모델에 **DoRA(Weight-Decomposed Low-Rank Adaptation)** 및 **Schedule-Free AdamW 옵티마이저** 기반 파인튜닝을 적용하여 추론 속도와 인식 정확도를 동시에 개선했습니다.
 
-기존 ESPnet이 50 Epochs를 학습한 것과 달리, 사전학습된 Whisper-Large-v3-Turbo는 **최대 1 Epoch(`EarlyStopping` 적용)** 만으로 효율적인 도메인 적응을 완료했습니다.
+기존 ESPnet이 50 Epochs를 학습한 것과 달리, 사전학습된 Whisper-Large-v3-Turbo는 **최대 1 Epoch(`EarlyStopping` 적용)** 으로 학습했습니다.
 
 ## 빠른 이동
 1. [성능 평가 결과 (ESPnet vs Whisper DoRA)](#성능-평가-결과-espnet-vs-whisper-dora)
@@ -49,8 +49,8 @@
 | 구분 | 파라미터 | 설정값 | 상세 설명 |
 | :--- | :--- | :--- | :--- |
 | **Effective Batch Size** | `per_device_train_batch_size`<br>`gradient_accumulation_steps` | `32`<br>`1` | 실질 배치 크기 = `32` |
-| **Optimizer** | **`AdamWScheduleFree`** | **`lr=1e-4`, `weight_decay=0.01`** | Meta Schedule-Free 옵티마이저 적용 |
-| **LR Scheduler / Warmup** | **`lr_scheduler_type` / `warmup_steps`** | **`constant` (자체 스케줄링) / `3%`** | 조기 종료(`EarlyStopping`) 시 총 스텝 의존성을 제거하여 어느 시점에 중단해도 최적 가중치 보장 |
+| **Optimizer** | `AdamWScheduleFree` | `lr=1e-4`, `weight_decay=0.01` | Meta Schedule-Free 옵티마이저 적용 |
+| **LR Scheduler / Warmup** | `lr_scheduler_type` / `warmup_steps` | `constant` / `500` | 조기 종료(`EarlyStopping`) 시 총 스텝 의존성을 제거하여 어느 시점에 중단해도 최적 가중치 보장 |
 | **Epoch** | `num_train_epochs` | `1` | 대규모 도메인 데이터 과적합 및 기존 언어 능력 망각 방지 |
 | **Precision** | `bf16` / `tf32` | `True` / `True` | 16GB VRAM 연산 가속 및 수치 안정성 확보 |
 | **Early Stopping** | `EarlyStoppingCallback` | `patience=10`, `threshold=0.0005` | 검증 손실(`eval_loss`) 기반 최적 체크포인트 자동 채택 |
