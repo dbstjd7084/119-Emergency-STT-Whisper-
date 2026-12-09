@@ -1,15 +1,16 @@
 # 119-Emergency-STT-Whisper
 
-[기존 배포 119 긴급 음성 인식 모델(STT) ESPnet](https://aihub.or.kr/aihubdata/data/view.do?pageIndex=1&currMenu=115&topMenu=100&srchOneDataTy=DATA004&srchOptnCnd=OPTNCND001&searchKeyword=&srchDetailCnd=DETAILCND001&srchOrder=ORDER001&srchPagePer=20&aihubDataSe=data&dataSetSn=71768, "AI 허브 이동")은 긴 추론 시간과 연속 통화 환경에서의 저조한 인식률을 보였습니다. 이를 해결하기 위해 **Whisper-Large-v3-Turbo(0.8B params)** 모델에 **DoRA(Weight-Decomposed Low-Rank Adaptation)** 기반 파인튜닝을 적용하여 추론 속도와 인식 정확도를 동시에 개선했습니다.
+[기존 배포 119 긴급 음성 인식 모델(STT) ESPnet](https://aihub.or.kr/aihubdata/data/view.do?pageIndex=1&currMenu=115&topMenu=100&srchOneDataTy=DATA004&srchOptnCnd=OPTNCND001&searchKeyword=&srchDetailCnd=DETAILCND001&srchOrder=ORDER001&srchPagePer=20&aihubDataSe=data&dataSetSn=71768, "AI 허브 이동")은 긴 추론 시간과 연속 통화 환경에서의 저조한 인식률을 보였습니다. 이를 해결하기 위해 **Whisper-Large-v3-Turbo(0.8B params)** 모델에 **DoRA(Weight-Decomposed Low-Rank Adaptation)** 및 **Schedule-Free AdamW 옵티마이저** 기반 파인튜닝을 적용하여 추론 속도와 인식 정확도를 동시에 개선했습니다.
 
 기존 ESPnet이 50 Epochs를 학습한 것과 달리, 사전학습된 Whisper-Large-v3-Turbo는 **최대 1 Epoch(`EarlyStopping` 적용)** 만으로 효율적인 도메인 적응을 완료했습니다.
 
 ## 빠른 이동
 1. [성능 평가 결과 (ESPnet vs Whisper DoRA)](#성능-평가-결과-espnet-vs-whisper-dora)
-2. [모델 실행 결과](#모델-실행-결과)
+2. [학습 설정 및 하이퍼파라미터](#학습-설정-및-하이퍼파라미터)
+3. [모델 실행 결과](#모델-실행-결과)
    1. [기존 ESPnet 배포 모델](#기존-espnet-배포-모델)
    2. [Whisper-Large-v3-Turbo(0.8B params)](#whisper-large-v3-turbo08b-params)
-3. [실행 방법 (How to Run)](#실행-방법-how-to-run)
+4. [실행 방법 (How to Run)](#실행-방법-how-to-run)
 
 ## 성능 평가 결과 (ESPnet vs Whisper DoRA)
 
@@ -29,6 +30,30 @@
 > **참고:**
 > - AI 허브 공식 배포 모델의 `CER 10 미만` 수치와는 달리, 실제 통화 전체(`.wav`, 평균 65초 내외, 무음 및 `[개인정보]` 마스킹 구간 포함)를 연속 추론할 경우 기존 ESPnet은 59.48%의 CER을 기록했습니다.
 > - Windows 환경 특성상 별도의 `flash-attn` 패키지를 빌드하지 않은 상태에서 측정되었으며, ESPnet은 기본 PyTorch 어텐션으로 동작한 반면 Whisper는 PyTorch 내장 `SDPA` 가속과 4층 경량 디코더 구조 덕분에 통화당 **3.79초(RTF 0.058)** 의 빠른 추론 속도를 달성했습니다.
+
+## 학습 설정 및 하이퍼파라미터
+
+16GB VRAM 환경에서 **Whisper-Large-v3-Turbo** 모델의 119 긴급신고 도메인 적응을 위해 적용한 핵심 학습 파라미터입니다.
+
+### 1. 모델 및 PEFT (DoRA) 설정
+| 구분 | 파라미터 | 설정값 | 비고 |
+| :--- | :--- | :--- | :--- |
+| **Base Model** | `MODEL_NAME` | `openai/whisper-large-v3-turbo` | 한국어 전사(`language="Korean"`, `task="transcribe"`) |
+| **어댑터 기법** | `use_dora` | `True` (DoRA) | Weight-Decomposed Low-Rank Adaptation |
+| **Rank / Alpha** | `r` / `lora_alpha` | `16` / `32` | Scaling Factor = 2.0 |
+| **적용 레이어** | `target_modules` | `q_proj`, `k_proj`, `v_proj`, `out_proj` | 어텐션 전체 프로젝션 레이어 |
+| **Dropout** | `lora_dropout` | `0.05` | 어댑터 과적합 방지 (`bias="none"`) |
+| **음향 증강** | `SpecAugment` | `mask_time_prob=0.05` (len 10)<br>`mask_feature_prob=0.05` (len 10) | 긴급신고 통화 잡음 및 억양 강건성 확보 |
+
+### 2. 최적화 및 수렴 제어 파라미터
+| 구분 | 파라미터 | 설정값 | 상세 설명 |
+| :--- | :--- | :--- | :--- |
+| **Effective Batch Size** | `per_device_train_batch_size`<br>`gradient_accumulation_steps` | `32`<br>`1` | 실질 배치 크기 = `32` |
+| **Optimizer** | **`AdamWScheduleFree`** | **`lr=1e-4`, `weight_decay=0.01`** | Meta Schedule-Free 옵티마이저 적용 |
+| **LR Scheduler / Warmup** | **`lr_scheduler_type` / `warmup_steps`** | **`constant` (자체 스케줄링) / `3%`** | 조기 종료(`EarlyStopping`) 시 총 스텝 의존성을 제거하여 어느 시점에 중단해도 최적 가중치 보장 |
+| **Epoch** | `num_train_epochs` | `1` | 대규모 도메인 데이터 과적합 및 기존 언어 능력 망각 방지 |
+| **Precision** | `bf16` / `tf32` | `True` / `True` | 16GB VRAM 연산 가속 및 수치 안정성 확보 |
+| **Early Stopping** | `EarlyStoppingCallback` | `patience=10`, `threshold=0.0005` | 검증 손실(`eval_loss`) 기반 최적 체크포인트 자동 채택 |
 
 ## 모델 실행 결과
 
