@@ -53,7 +53,7 @@ st.markdown(
     unsafe_allow_html=True
 )
 
-# 1. 모델 선택 컴포넌트에 커스텀 모델 3종으로 업데이트
+# 1. 모델 선택 컴포넌트
 selected_model = st.selectbox(
     "사용할 STT 엔진 모델 선택",
     [
@@ -103,7 +103,7 @@ def load_speech2text():
         token_type="bpe",
         bpemodel=runtime_paths["bpemodel"],
         device="cuda",
-        beam_size=5, # 5로 하향 통일
+        beam_size=5,
         ctc_weight=0.3
     )
 
@@ -112,7 +112,7 @@ def load_faster_whisper():
     import torch
     import os
     
-    # [강력한 버그 픽스] Python 3.8+ Windows 환경 DLL 인식 오류 해결
+    # Python 3.8+ Windows 환경 DLL 인식 오류 해결
     if os.name == 'nt':
         try:
             torch_lib_path = os.path.join(os.path.dirname(torch.__file__), "lib")
@@ -128,7 +128,6 @@ def load_faster_whisper():
                 if os.path.exists(cudnn_path):
                     os.add_dll_directory(cudnn_path)
                     
-            # 시스템 환경변수에 등록된 기본 CUDA 패스도 추가 탐색
             cuda_path = os.environ.get("CUDA_PATH")
             if cuda_path and os.path.exists(os.path.join(cuda_path, "bin")):
                 os.add_dll_directory(os.path.join(cuda_path, "bin"))
@@ -140,7 +139,6 @@ def load_faster_whisper():
         from faster_whisper import WhisperModel
         return WhisperModel("large-v3-turbo", device="cuda", compute_type="float16")
     except Exception as e:
-        # 💡 faster-whisper (CTranslate2)의 고질적인 버전 불일치 에러를 우아하게 캐치
         if "cublas" in str(e).lower() or "cudnn" in str(e).lower() or "not found" in str(e).lower():
             st.error("""
             **[Faster-Whisper 실행 오류] CUDA 12 호환성 라이브러리가 필요합니다.**
@@ -219,21 +217,37 @@ def get_asr_config_path():
 # 3. run_stt 함수 추론 로직
 def run_stt(audio_path, model_type, asr_config_path=None, bpemodel_path=None):
     if model_type == "ESPnet (배포 학습 모델)":
-        from espnet2.bin.asr_inference import Speech2Text
         import librosa
         import numpy as np
         import soundfile as sf
+
         speech, sample_rate = sf.read(audio_path, dtype="float32")
-        if speech.ndim > 1: speech = np.mean(speech, axis=1)
-        if sample_rate != 16000: speech = librosa.resample(speech, orig_sr=sample_rate, target_sr=16000)
+        if speech.ndim > 1:
+            speech = np.mean(speech, axis=1)
+        if sample_rate != 16000:
+            speech = librosa.resample(speech, orig_sr=sample_rate, target_sr=16000)
+
         speech2text = load_speech2text()
-        result = speech2text(speech)
-        metadata = {"engine": "ESPnet", "beam_size": 5, "ctc_weight": 0.3} # 💡 5로 하향 통일
-        return result[0][0], metadata
+
+        # 💡 원본 학습/평가 설정(--max_wav_duration 20)에 맞춘 20초 단위 분할 추론
+        chunk_length_samples = 20 * 16000  # 20초 = 320,000 샘플
+        result_texts = []
+
+        for i in range(0, len(speech), chunk_length_samples):
+            chunk = speech[i : i + chunk_length_samples]
+            if len(chunk) < 1600:  # 0.1초 미만의 무음/자투리 조각 건너뛰기
+                continue
+            res = speech2text(chunk)
+            if res and res[0][0].strip():
+                result_texts.append(res[0][0].strip())
+
+        result_text = " ".join(result_texts)
+        metadata = {"engine": "ESPnet", "beam_size": 5, "ctc_weight": 0.3, "chunk_length_s": 20}
+        return result_text.strip(), metadata
 
     elif model_type == "Whisper Large V3 Turbo":
         model = load_faster_whisper()
-        segments, info = model.transcribe(audio_path, beam_size=5, language="ko", vad_filter=True) # 💡 5로 하향 통일
+        segments, info = model.transcribe(audio_path, beam_size=5, language="ko", vad_filter=True)
         result_text = " ".join([segment.text for segment in segments])
         metadata = {"detected_language": info.language, "audio_duration_sec": round(info.duration, 2)}
         return result_text.strip(), metadata
@@ -245,7 +259,7 @@ def run_stt(audio_path, model_type, asr_config_path=None, bpemodel_path=None):
         metadata = {"engine": "Qwen3-ASR-0.6B"}
         return result_text, metadata
 
-    # 💡 커스텀 학습 모델 분기 (수동 30초 청킹 적용)
+    # 커스텀 학습 모델 분기 (수동 30초 청킹 적용)
     elif "119 맞춤형" in model_type:
         import librosa
         import soundfile as sf
@@ -258,19 +272,16 @@ def run_stt(audio_path, model_type, asr_config_path=None, bpemodel_path=None):
         elif "Large" in model_type:
             processor, model = load_custom_whisper("openai/whisper-large-v3-turbo", CUSTOM_LARGE_DORA_PATH)
 
-        # 1. 오디오 로드 및 16kHz 강제 리샘플링
         speech, sample_rate = sf.read(audio_path, dtype="float32")
         if speech.ndim > 1:
             speech = speech.mean(axis=1)
         if sample_rate != 16000:
             speech = librosa.resample(speech, orig_sr=sample_rate, target_sr=16000)
 
-        # 2. FFmpeg 에러 원천 차단: 수동 30초 단위 자르기
         chunk_length_samples = 30 * 16000  # 30초 = 480,000 샘플
         result_texts = []
         forced_decoder_ids = processor.get_decoder_prompt_ids(language="ko", task="transcribe")
 
-        # 오디오를 30초씩 잘라서 순차적으로 번역 후 합치기
         for i in range(0, len(speech), chunk_length_samples):
             chunk = speech[i : i + chunk_length_samples]
             
@@ -282,9 +293,9 @@ def run_stt(audio_path, model_type, asr_config_path=None, bpemodel_path=None):
                     input_features,
                     forced_decoder_ids=forced_decoder_ids,
                     max_length=225,
-                    num_beams=5,             # 5로 모두 통일
+                    num_beams=5,
                     repetition_penalty=1.2,
-                    no_repeat_ngram_size=3   # 동일 어구 무한 반복(할루시네이션) 방지
+                    no_repeat_ngram_size=3
                 )
 
             chunk_text = processor.batch_decode(predicted_ids, skip_special_tokens=True)[0]
@@ -307,6 +318,11 @@ if uploaded_file is not None:
         try:
             runtime_paths = get_runtime_asset_paths()
             asr_config_path = get_asr_config_path()
+
+            # 💡 첫 실행 시 모델 로딩이 백그라운드 스레드 밖에서 안전하게 캐싱되도록 사전 호출
+            if selected_model == "ESPnet (배포 학습 모델)":
+                load_speech2text()
+
             elapsed_placeholder = st.empty()
             start_time = time.perf_counter()
 
@@ -343,7 +359,8 @@ if uploaded_file is not None:
             st.info(f"분석 소요 시간: {elapsed_time:.2f}초")
 
             st.subheader("대화 내용")
-            st.text_area("", value=result_text, height=300)
+            # 💡 Streamlit 빈 라벨 경고 해결을 위해 label 지정 후 숨김 처리
+            st.text_area("대화 내용 결과", value=result_text, height=300, label_visibility="collapsed")
 
         except Exception as e:
             st.error(f"오류 발생: {e}")
