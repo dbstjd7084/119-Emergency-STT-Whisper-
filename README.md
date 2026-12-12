@@ -41,7 +41,7 @@
 | **Base Model** | `MODEL_NAME` | `openai/whisper-large-v3-turbo` | 한국어 전사(`language="Korean"`, `task="transcribe"`) |
 | **어댑터 기법** | `use_dora` | `True` (DoRA) | Weight-Decomposed Low-Rank Adaptation |
 | **Rank / Alpha** | `r` / `lora_alpha` | `16` / `32` | Scaling Factor = 2.0 |
-| **적용 레이어** | `target_modules` | `q_proj`, `k_proj`, `v_proj`, `out_proj` | 어텐션 전체 프로젝션 레이어 |
+| **적용 레이어** | `target_modules` | `q_proj`, `k_proj`, `v_proj`, `out_proj` | VRAM 고려 어텐션 전체 프로젝션 레이어 |
 | **Dropout** | `lora_dropout` | `0.05` | 어댑터 과적합 방지 (`bias="none"`) |
 | **음향 증강** | `SpecAugment` | `mask_time_prob=0.05` (len 10)<br>`mask_feature_prob=0.05` (len 10) | 긴급신고 통화 잡음 및 억양 강건성 확보 |
 
@@ -53,7 +53,7 @@
 | **LR Scheduler / Warmup** | `lr_scheduler_type` / `warmup_steps` | `constant` / `500` | 조기 종료(`EarlyStopping`) 시 총 스텝 의존성을 제거하여 어느 시점에 중단해도 최적 가중치 보장 |
 | **Epoch** | `num_train_epochs` | `1` | 대규모 도메인 데이터 과적합 및 기존 언어 능력 망각 방지 |
 | **Precision** | `bf16` / `tf32` | `True` / `True` | 16GB VRAM 연산 가속 및 수치 안정성 확보 |
-| **Early Stopping** | `EarlyStoppingCallback` | `patience=5`, `threshold=0.0005` | 검증 손실(`eval_loss`) 기반 최적 체크포인트 자동 채택 |
+| **Early Stopping** | `EarlyStoppingCallback` | `patience=15`, `threshold=0.01` | 검증 CER(`eval_cer`) 기반 최적 체크포인트 자동 채택 |
 
 ## 모델 실행 결과
 
