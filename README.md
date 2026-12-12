@@ -20,15 +20,15 @@
 
 | 평가 지표 | 기존 ESPnet (Conformer) | Whisper-Large-v3-Turbo (DoRA) | 개선 폭 |
 | :--- | :---: | :---: | :---: |
-| **CER (음절 단위, 공백 제외)** | 59.48% | **48.40%** | **-11.07%p 개선** |
-| **CER (공백 포함)** | 56.92% | **47.90%** | **-9.02%p 개선** |
+| **CER (음절 단위, 공백 제외)** | 57.38% | **38.43%** | **-18.95%p 개선** |
+| **CER (공백 포함)** | 54.97% | **38.47%** | **-16.5%p 개선** |
 | **통화당 평균 추론 시간** | 26.18초 | **3.79초** | **약 6.9배 단축 (-85.5%)** |
 | **100통화 총 추론 시간** | 2,617.8초 (43분 37초) | **379.4초 (6분 19초)** | **37분 18초 단축** |
 | **모델 로딩 시간** | 14.71초 | **5.34초** | **약 2.75배 단축 (-63.7%)** |
 | **실시간 계수 (RTF)** | 0.399 | **0.058** | **실시간 대비 약 17.3배 빠름** |
 
 > **참고:**
-> - AI 허브 공식 배포 모델의 `CER 10 미만` 수치와는 달리, 실제 통화 전체(`.wav`, 평균 65초 내외, 무음 및 `[개인정보]` 마스킹 구간 포함)를 연속 추론할 경우 기존 ESPnet은 59.48%의 CER을 기록했습니다.
+> - AI 허브 공식 배포 모델의 `CER 10 미만` 수치와는 달리, 실제 통화 전체(`.wav`, 평균 65초 내외, 무음 및 `[개인정보]` 마스킹 구간 포함)를 연속 추론할 경우 기존 ESPnet은 57.38%의 CER을 기록했습니다.
 > - Windows 환경 특성상 별도의 `flash-attn` 패키지를 빌드하지 않은 상태에서 측정되었으며, ESPnet은 기본 PyTorch 어텐션으로 동작한 반면 Whisper는 PyTorch 내장 `SDPA` 가속과 4층 경량 디코더 구조 덕분에 통화당 **3.79초(RTF 0.058)** 의 빠른 추론 속도를 달성했습니다.
 
 ## 학습 설정 및 하이퍼파라미터
@@ -53,7 +53,7 @@
 | **LR Scheduler / Warmup** | `lr_scheduler_type` / `warmup_steps` | `constant` / `500` | 조기 종료(`EarlyStopping`) 시 총 스텝 의존성을 제거하여 어느 시점에 중단해도 최적 가중치 보장 |
 | **Epoch** | `num_train_epochs` | `1` | 대규모 도메인 데이터 과적합 및 기존 언어 능력 망각 방지 |
 | **Precision** | `bf16` / `tf32` | `True` / `True` | 16GB VRAM 연산 가속 및 수치 안정성 확보 |
-| **Early Stopping** | `EarlyStoppingCallback` | `patience=10`, `threshold=0.0005` | 검증 손실(`eval_loss`) 기반 최적 체크포인트 자동 채택 |
+| **Early Stopping** | `EarlyStoppingCallback` | `patience=5`, `threshold=0.0005` | 검증 손실(`eval_loss`) 기반 최적 체크포인트 자동 채택 |
 
 ## 모델 실행 결과
 
@@ -62,13 +62,13 @@
 <img src="https://github.com/dbstjd7084/119-Emergency-STT-Whisper-/blob/86418881368930d6e27f8b1bc3779ce9a42fcc49/images/espnet.png" alt="ESPnet"/>
 
 - AI 허브 공식 단일 발화 기준 성능: CER 10 미만
-- 실제 통화(`.wav`) 전체 추론 성능: **CER 59.48% / 통화당 평균 26.18초**
+- 실제 통화(`.wav`) 전체 추론 성능: **CER 57.38% / 통화당 평균 26.18초**
 
 ### Whisper-Large-v3-Turbo(0.8B params)
 &nbsp;&nbsp;&nbsp;&nbsp;
 <img src="https://github.com/dbstjd7084/119-Emergency-STT-Whisper-/blob/1c2bc67ee3af3dcf46973f12610f27946af323a8/images/whisper-large-v3-turbo.png" alt="Whisper-Large-v3-Turbo"/>
 
-- 실제 통화(`.wav`) 전체 추론 성능: **CER 48.40% / 통화당 평균 3.79초**
+- 실제 통화(`.wav`) 전체 추론 성능: **CER 38.43% / 통화당 평균 3.79초**
 
 ## 실행 방법 (How to Run)
 
@@ -91,7 +91,7 @@ Windows 환경에서 Python 3.10 및 16GB VRAM GPU(`flash-attn` 미설치 환경
    ```
 
 ### 2. 모델 다운로드
-[드라이브 경로](https://drive.google.com/file/d/1oTNxn8cR9LFOZEmn6hCfZg0epCMTulxy/view?usp=sharing, "모델 다운로드")에서 모델을 다운로드 후 루트 폴더에 압축을 풉니다.
+[드라이브 경로](https://drive.google.com/file/d/12tJZjA6Bp5kxlhhFY9TPBMsgVo7zCfMp/view?usp=sharing, "모델 다운로드")에서 모델을 다운로드 후 루트 폴더에 압축을 풉니다.
 
 ESPnet [(AI 허브 공식 배포 모델)](https://aihub.or.kr/aihubdata/data/view.do?pageIndex=1&currMenu=115&topMenu=100&srchOneDataTy=DATA004&srchOptnCnd=OPTNCND001&searchKeyword=&srchDetailCnd=DETAILCND001&srchOrder=ORDER001&srchPagePer=20&aihubDataSe=data&dataSetSn=71768, "AI 허브 이동")
 
