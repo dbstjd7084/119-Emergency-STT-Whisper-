@@ -1,6 +1,6 @@
 # 119-Emergency-STT-Whisper
 
-[기존 배포 119 긴급 음성 인식 모델(STT) ESPnet](https://aihub.or.kr/aihubdata/data/view.do?pageIndex=1&currMenu=115&topMenu=100&srchOneDataTy=DATA004&srchOptnCnd=OPTNCND001&searchKeyword=&srchDetailCnd=DETAILCND001&srchOrder=ORDER001&srchPagePer=20&aihubDataSe=data&dataSetSn=71768, "AI 허브 이동")은 긴 추론 시간과 연속 통화 환경에서의 저조한 인식률을 보였습니다. 이를 해결하기 위해 **Whisper-Large-v3-Turbo(0.8B params)** 모델에 **DoRA(Weight-Decomposed Low-Rank Adaptation)** 및 **Schedule-Free AdamW 옵티마이저** 기반 파인튜닝을 적용하여 추론 속도와 인식 정확도를 동시에 개선했습니다.
+[기존 배포 119 긴급 음성 인식 모델(STT) ESPnet](https://aihub.or.kr/aihubdata/data/view.do?pageIndex=1&currMenu=115&topMenu=100&srchOneDataTy=DATA004&srchOptnCnd=OPTNCND001&searchKeyword=&srchDetailCnd=DETAILCND001&srchOrder=ORDER001&srchPagePer=20&aihubDataSe=data&dataSetSn=71768 "AI 허브 이동")은 긴 추론 시간과 연속 통화 환경에서의 저조한 인식률을 보였습니다. 이를 해결하기 위해 **Whisper-Large-v3-Turbo(0.8B params)** 모델에 **DoRA(Weight-Decomposed Low-Rank Adaptation)** 및 **Schedule-Free AdamW 옵티마이저** 기반 파인튜닝을 적용하여 추론 속도와 인식 정확도를 동시에 개선했습니다.
 
 기존 ESPnet이 50 Epochs를 학습한 것과 달리, 사전학습된 Whisper-Large-v3-Turbo는 **최대 1 Epoch(`EarlyStopping` 적용)** 으로 학습했습니다.
 
@@ -91,9 +91,9 @@ Windows 환경에서 Python 3.10 및 16GB VRAM GPU(`flash-attn` 미설치 환경
    ```
 
 ### 2. 모델 다운로드
-[드라이브 경로](https://drive.google.com/file/d/12tJZjA6Bp5kxlhhFY9TPBMsgVo7zCfMp/view?usp=sharing, "모델 다운로드")에서 모델을 다운로드 후 루트 폴더에 압축을 풉니다.
+[드라이브 경로](https://drive.google.com/file/d/12tJZjA6Bp5kxlhhFY9TPBMsgVo7zCfMp/view?usp=sharing "모델 다운로드")에서 모델을 다운로드 후 루트 폴더에 압축을 풉니다.
 
-ESPnet [(AI 허브 공식 배포 모델)](https://aihub.or.kr/aihubdata/data/view.do?pageIndex=1&currMenu=115&topMenu=100&srchOneDataTy=DATA004&srchOptnCnd=OPTNCND001&searchKeyword=&srchDetailCnd=DETAILCND001&srchOrder=ORDER001&srchPagePer=20&aihubDataSe=data&dataSetSn=71768, "AI 허브 이동")
+ESPnet [(AI 허브 공식 배포 모델)](https://aihub.or.kr/aihubdata/data/view.do?pageIndex=1&currMenu=115&topMenu=100&srchOneDataTy=DATA004&srchOptnCnd=OPTNCND001&searchKeyword=&srchDetailCnd=DETAILCND001&srchOrder=ORDER001&srchPagePer=20&aihubDataSe=data&dataSetSn=71768 "AI 허브 이동")
 
 Whisper-Large-v3-Turbo(0.8B params)
 
